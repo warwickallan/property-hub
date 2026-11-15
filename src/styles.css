@@ -156,6 +156,13 @@ select { text-overflow: ellipsis; }
   .sidebar a { padding: 0.4rem 0.7rem; }
 }
 .table td strong, .table td:first-child { white-space: nowrap; }
+/* Phones: wide registers scroll sideways, so keep the row's last column (the action, e.g. "Start visit") pinned in view. */
+@media (max-width: 760px) {
+  .table-wrap .table th:last-child, .table-wrap .table td:last-child {
+    position: sticky; right: 0; z-index: 1; background: var(--panel); box-shadow: -6px 0 6px -6px rgba(0, 0, 0, 0.35);
+  }
+  .table-wrap .table th:last-child { background: #f0f3f6; }
+}
 
 /* ---------- P1: tags, progress, inspection form ---------- */
 .page-actions { flex-wrap: wrap; }

@@ -262,6 +262,8 @@ export function ActivityForm({ id }: { id?: number }) {
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Editing any field clears a validation message that no longer applies.
+  useEffect(() => { setErr(null); }, [f, equip]);
 
   useEffect(() => {
     if (!cur) return;
@@ -419,6 +421,8 @@ export function ActivityForm({ id }: { id?: number }) {
           </Card>
         )}
       </div>
+      {/* Repeated beside Save: the form is long, so the top banner is often off-screen. */}
+      <ErrorBox error={err} />
       <div className="form-actions">
         <button className="btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save activity'}</button>
         <a className="btn" href={id ? `#/activities/${id}` : '#/activities'}>Cancel</a>

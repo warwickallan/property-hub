@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import type { DB } from './db.js';
-import { EDITABLE_SETTINGS, SCHEMA_VERSION, getSetting, isPending, markPending, parseThresholds, setSetting } from './db.js';
+import { EDITABLE_SETTINGS, SCHEMA_VERSION, getSetting, isPending, markPending, setSetting } from './db.js';
 import { londonToday, optDate } from './dates.js';
 import { ACTIVITY_LOCATION_JOINS, latestRun, recalculate } from './recalculate.js';
 import { candidateEml, exportDrafts, isEmail, sendReminders, type CandidateRow } from './reminders.js';
@@ -43,6 +43,9 @@ const MIME_BY_EXT: Record<string, string> = {
 };
 const INLINE_MIME = /^(application\/pdf|image\/(png|jpeg|gif|webp)|text\/plain)$/;
 const STORAGE_KEY_RE = /^[0-9a-f-]{36}\.[a-z0-9]{1,5}$/;
+
+/** Upper bound for warning days and reminder thresholds (one year). */
+export const MAX_WARNING_DAYS = 365;
 
 export function createApp(opts: AppOptions) {
   const { db, uploadsDir, outboxDir } = opts;
@@ -106,14 +109,19 @@ export function createApp(opts: AppOptions) {
   }));
   app.put('/api/settings', h((req, res) => {
     const b = req.body ?? {};
+    // Blank values are refused, never silently stored as 0 (a blank threshold list used to become "0"
+    // and quietly removed the 30/14/7-day reminders at the next Recalculate).
     if (b.warning_days !== undefined) {
-      const n = Number(b.warning_days);
-      if (!Number.isInteger(n) || n < 0 || n > 365) throw bad('Warning days must be 0-365');
-      setSetting(db, 'warning_days', String(n));
+      const raw = String(b.warning_days ?? '').trim();
+      if (!/^\d+$/.test(raw) || Number(raw) > MAX_WARNING_DAYS) throw bad(`Warning days must be a whole number from 0 to ${MAX_WARNING_DAYS}`);
+      setSetting(db, 'warning_days', String(Number(raw)));
     }
     if (b.reminder_thresholds !== undefined) {
-      const t = parseThresholds(String(b.reminder_thresholds));
-      if (!t.length) throw bad('Reminder thresholds must be comma-separated whole numbers, e.g. 30,14,7');
+      const tokens = String(b.reminder_thresholds ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+      if (!tokens.length || tokens.some((s) => !/^\d+$/.test(s) || Number(s) > MAX_WARNING_DAYS)) {
+        throw bad(`Reminder thresholds must be comma-separated whole numbers of days from 0 to ${MAX_WARNING_DAYS}, e.g. 30,14,7`);
+      }
+      const t = [...new Set(tokens.map(Number))].sort((x, y) => y - x);
       setSetting(db, 'reminder_thresholds', t.join(','));
     }
     if (b.operator_name !== undefined) setSetting(db, 'operator_name', reqStr(b.operator_name, 'Operator name'));
@@ -259,7 +267,7 @@ export function createApp(opts: AppOptions) {
   // ---------- compliance types ----------
   const typeFields = (b: Row, cur?: Row) => {
     const warn = b.warning_days !== undefined && b.warning_days !== '' ? Number(b.warning_days) : (cur?.warning_days ?? Number(getSetting(db, 'warning_days')));
-    if (!Number.isInteger(warn) || warn < 0) throw bad('Warning days must be a whole number ≥ 0');
+    if (!Number.isInteger(warn) || warn < 0 || warn > MAX_WARNING_DAYS) throw bad(`Warning days must be a whole number from 0 to ${MAX_WARNING_DAYS}`);
     const interval = b.suggested_interval_months !== undefined ? optInt(b.suggested_interval_months, 'Interval') : (cur?.suggested_interval_months ?? null);
     if (interval !== null && interval <= 0) throw bad('Interval must be at least 1 month');
     return {

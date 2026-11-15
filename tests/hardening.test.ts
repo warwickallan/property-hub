@@ -77,6 +77,35 @@ describe('text length limits', () => {
   });
 });
 
+describe('settings and warning-day bounds (UAT F5, F6)', () => {
+  it('refuses blank or junk reminder thresholds instead of storing 0', async () => {
+    const before = (await api.get('/api/settings')).body.reminder_thresholds;
+    for (const bad of ['', '   ', ' ,, ', '30,abc', '-1', '400', '7.5']) {
+      const r = await api.put('/api/settings').send({ reminder_thresholds: bad });
+      expect(r.status, `thresholds ${JSON.stringify(bad)}`).toBe(400);
+    }
+    expect((await api.get('/api/settings')).body.reminder_thresholds).toBe(before);
+  });
+
+  it('normalises valid thresholds (dedupe, largest first)', async () => {
+    const r = await api.put('/api/settings').send({ reminder_thresholds: ' 7, 30,14 ,30' });
+    expect(r.status).toBe(200);
+    expect(r.body.reminder_thresholds).toBe('30,14,7');
+  });
+
+  it('refuses blank, null or out-of-range default warning days', async () => {
+    for (const bad of ['', null, '  ', 'x', -1, 366, 1e9, 2.5]) {
+      expect((await api.put('/api/settings').send({ warning_days: bad })).status, `warning_days ${JSON.stringify(bad)}`).toBe(400);
+    }
+    expect((await api.put('/api/settings').send({ warning_days: 45 })).body.warning_days).toBe('45');
+  });
+
+  it('caps compliance type warning days at 365', async () => {
+    expect((await api.post('/api/types').send({ code: 'BIGWARN', name: 'Huge warning', warning_days: 1_000_000_000 })).status).toBe(400);
+    expect((await api.post('/api/types').send({ code: 'OKWARN', name: 'Year warning', warning_days: 365 })).status).toBeLessThan(300);
+  });
+});
+
 describe('local-only request guard', () => {
   it('refuses a request whose Host is not loopback (DNS rebinding)', async () => {
     const r = await api.get('/api/status').set('Host', 'attacker.example:3001');

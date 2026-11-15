@@ -19,4 +19,14 @@ The acceptance tester ran about 100 hostile checks on fictional and sandbox data
 3. **No Host/Origin checks.** Requests must be addressed to `127.0.0.1` or `localhost`, which blocks DNS rebinding. Writes from another web origin, `Origin: null` or `Sec-Fetch-Site: cross-site` are refused (403), which blocks cross-site forms and uploads.
 4. **npm "allowScripts" warning** (npm 11 only, about the `better-sqlite3`/`esbuild` install scripts). Not changed: releases are built in CI with Node 22 / npm 10, and target machines never run npm. We'll review this when the build moves to npm 11.
 
-Tests: 76 unit/API tests (`tests/hardening.test.ts` and `tests/upgrade-safety.test.ts` are new) and 85 browser checks.
+The third UAT pass (Admin, activity creation, Equipment, reminders, mobile) added F5 to F9:
+
+5. **Blank settings were saved as 0.** Clearing the reminder thresholds used to store `0` and quietly dropped the 30/14/7-day reminders. Blank, non-numeric or out-of-range thresholds and warning days are now refused. Valid thresholds are de-duplicated and sorted, largest first.
+6. **Warning days had no upper limit.** Warning days are now capped at 0 to 365 for compliance types and settings, and each reminder threshold at 365.
+7. **Activity form error was out of sight.** The validation message now also appears beside "Save activity", and it clears as soon as any field changes.
+8. **Phone layout.** On narrow screens, the last column of each register (for example "Start visit") stays pinned while the table scrolls sideways. A card layout for phones remains a possible later improvement.
+9. **Settings help text.** It now describes the real folders: `%LOCALAPPDATA%\PropertyHub\data` for installed copies, `demo-data` kept separately and not covered by BACKUP, and the BACKUP/RESTORE shortcuts.
+
+The full UAT report is in [docs/uat/UAT_V0.5.0_2026-11-15.md](docs/uat/UAT_V0.5.0_2026-11-15.md).
+
+Tests: 80 unit/API tests (`tests/hardening.test.ts` and `tests/upgrade-safety.test.ts` are new) and 85 browser checks. F7 and F8 were also checked in headless Chrome at 390 px and 1280 px.

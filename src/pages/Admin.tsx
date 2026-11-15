@@ -255,10 +255,15 @@ export function AdminSettings() {
         <div className="form-actions"><button className="btn-primary" onClick={save}>Save settings</button></div>
       </Card>
       <Card title="Email mode">
-        <p><strong>Demo only.</strong> "Send" writes .eml files to <code>data/outbox</code>. There is no SMTP configuration, scheduler or background job in this build.</p>
+        <p><strong>Demo only.</strong> "Send" writes .eml draft files to the <code>outbox</code> folder inside the data folder. No email is ever transmitted. There is no SMTP configuration, scheduler or background job.</p>
       </Card>
-      <Card title="Backup guidance">
-        <p>All data lives in <code>data/propertyhub.db</code> (SQLite) and uploaded files in <code>data/uploads</code>. Stop the app and copy the whole <code>data</code> folder to back up. Neither is committed to Git.</p>
+      <Card title="Where your data is, and backups">
+        <p>Records are stored in SQLite (<code>propertyhub.db</code>), with uploaded documents in <code>uploads</code> and email drafts in <code>outbox</code>, all inside one data folder.</p>
+        <ul>
+          <li>Installed copy (Windows): <code>%LOCALAPPDATA%\PropertyHub\data</code>. The fictional demo is separate, in <code>…\PropertyHub\demo-data</code>.</li>
+          <li>Developer copy run with <code>npm start</code>: the repository's <code>data</code> folder.</li>
+        </ul>
+        <p>Back up with <strong>BACKUP Property Hub</strong> (close the app first). It copies and SHA-256 verifies the database and all documents. <strong>RESTORE Property Hub</strong> puts a backup back. Updates never replace the data folder. BACKUP covers <code>data</code> only, not <code>demo-data</code>. Nothing here is ever committed to Git.</p>
       </Card>
     </Page>
   );
