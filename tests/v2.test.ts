@@ -276,7 +276,7 @@ describe('migration of an existing v0.3 (migration 2) database', () => {
     old.exec(MIGRATIONS[0].sql);
     old.exec(MIGRATIONS[1].sql);
     old.exec(`CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL);
-      INSERT INTO schema_migrations VALUES (1, 'v1', 'x'), (2, 'v2', 'x');
+      INSERT INTO schema_migrations VALUES (1, 'v0.3 hierarchy, activities, document library, recalculation, reminders', 'x'), (2, 'P1 routine inspections (inspector, refs) and remedial actions (description, room, source inspection, closure)', 'x');
       INSERT INTO checklist_questions VALUES ('CHK-001','Fire Safety','Smoke alarms – present, working (test them)',1,'INTERNAL','S',2,'PH-PROP-CHECK-001','1.0.0-seed'),
         ('CHK-002','Fire Safety','Carbon monoxide alarms – present where required and working',2,'INTERNAL','S',3,'PH-PROP-CHECK-001','1.0.0-seed');
       INSERT INTO areas (code, name, created_at, updated_at) VALUES ('PH-A001', 'A', 'x', 'x');

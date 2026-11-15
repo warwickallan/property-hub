@@ -119,21 +119,26 @@ try {
     await wait();
     const oldActs=await req('/api/activities');
     const oldC12=oldActs.find(a=>a.ref==='PH-C012');
-    ok(oldC12 && oldC12.next_due_override===undefined,'Previous release created a pre-upgrade database (no override field)');
+    const fromV03=oldC12 && oldC12.next_due_override===undefined; // v0.3.x had no schedule override
+    const oldActions=(await req('/api/actions')).length;
+    ok(oldActs.length>0,'Previous release created a database with '+oldActs.length+' activities');
     await stop(old);
     const upgraded=spawn(exe,['--import','tsx','./server/index.ts'],{cwd:app,env:{...env,PH_DATA_DIR:upgradeDir,PH_DEMO_DATA:'0'},stdio:['ignore','pipe','pipe']});
     const upLog=[];
     upgraded.stdout.on('data',c=>upLog.push(String(c)));
     upgraded.stderr.on('data',c=>upLog.push(String(c)));
     try { await wait(); } catch(e) { await stop(upgraded); throw new Error(e.message+' (upgraded release) logs: '+upLog.join('')); }
-    const newC12=(await req('/api/activities')).find(a=>a.ref==='PH-C012');
-    ok(newC12.next_due_on===oldC12.next_due_on && newC12.last_done_on===oldC12.last_done_on && newC12.next_due_override===0,
-      'Upgrade keeps existing dates and classifies the schedule as calculated');
+    const newActs=await req('/api/activities');
+    const byRef=new Map(newActs.map(a=>[a.ref,a]));
+    ok(oldActs.every(a=>byRef.has(a.ref) && byRef.get(a.ref).next_due_on===a.next_due_on && byRef.get(a.ref).last_done_on===a.last_done_on),
+      'Upgrade keeps every activity and its last-done / next-due dates');
     ok((await req('/api/core')).sites.length===10,'Upgrade keeps all existing records');
-    const upVisits=await req('/api/visits');
-    const legacy=upVisits.filter(v=>v.needs_review);
-    ok(legacy.length>=2 && legacy.every(v=>/^PH-I/.test(v.ref)),'Older routine inspections preserved as visits and flagged for review ('+legacy.map(v=>v.ref).join(', ')+')');
-    ok((await req('/api/actions')).every(a=>/^PH-X/.test(a.ref)),'Older actions preserved as remedials');
+    ok((await req('/api/actions')).length>=oldActions,'Upgrade keeps every remedial / action');
+    if(fromV03){
+      ok(byRef.get('PH-C012').next_due_override===0,'v0.3 schedule classified as calculated');
+      const legacy=(await req('/api/visits')).filter(v=>v.needs_review);
+      ok(legacy.length>=2 && legacy.every(v=>/^PH-I/.test(v.ref)),'Older routine inspections preserved as visits and flagged for review ('+legacy.map(v=>v.ref).join(', ')+')');
+    }
     await stop(upgraded);
   }
   const prodDb=path.join(root,'data','propertyhub.db');

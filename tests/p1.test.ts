@@ -51,7 +51,7 @@ describe('migration', () => {
     old.pragma('foreign_keys = ON');
     old.exec(MIGRATIONS[0].sql);
     old.exec(`CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL);
-      INSERT INTO schema_migrations VALUES (1, 'v1', 'x');
+      INSERT INTO schema_migrations VALUES (1, 'v0.3 hierarchy, activities, document library, recalculation, reminders', 'x');
       INSERT INTO areas (code, name, created_at, updated_at) VALUES ('PH-A001', 'A', 'x', 'x');
       INSERT INTO sites (area_id, code, name, created_at, updated_at) VALUES (1, 'PH-S001', 'S', 'x', 'x');
       INSERT INTO actions (site_id, title, created_at, updated_at) VALUES (1, 'Old action', 'x', 'x'), (1, 'Another', 'x', 'x');

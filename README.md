@@ -1,6 +1,6 @@
 # Property Hub
 
-A local-first, **single-operator property compliance tracker** (v0.5.0, "V2 workflow"). It separates two things:
+A local-first, **single-operator property compliance tracker** (v0.6.0: the V2 workflow plus safe install, update and rollback). It separates two things:
 
 - **configuring recurring obligations**, which happens in Admin: Compliance Types → Checklists → Compliance Activities;
 - **doing the work**, which happens in Inspections / Visits → Remedials → evidence → closure.
@@ -33,16 +33,27 @@ The server listens on 127.0.0.1 only. It has no authentication.
 |---|---|
 | `npm start` | Build the UI and serve app + API on :3001 |
 | `npm run dev` | Hot-reload dev mode (UI :5173, API :3001) |
-| `npm test` | Unit/API tests (Vitest, in-memory DB): 54 tests |
+| `npm test` | Unit/API and upgrade-safety tests (Vitest): 64 tests |
 | `npm run e2e` | Build, start on a throwaway data folder, run the P0, P1, scheduling and V2 browser journeys in headless Chrome |
 | `npm run check` | Typecheck + tests + build + browser journeys |
 | `npm run seed` | **Reset** the database to fresh demo data |
 
 `PH_DATA_DIR`/`PORT` override the data folder and port. `CHROME_PATH` selects the browser for e2e. Output goes to `e2e/output/` (git-ignored). Curated evidence is in [docs/screenshots](docs/screenshots) and [docs/e2e-results.txt](docs/e2e-results.txt).
 
-## Portable Windows ZIP (no admin rights)
+## Installing and updating on Windows (no admin rights)
 
-See [docs/PORTABLE_WINDOWS.md](docs/PORTABLE_WINDOWS.md). Build with `portable/build-windows.ps1 -OutputFolder <folder>`. To smoke-test an extracted ZIP, run `runtime\node.exe portable\smoke-windows.mjs <folder> [--upgrade-from <previous release>]`. Operational data lives in `%LOCALAPPDATA%\PropertyHub\data`, outside the app folder.
+**Read [docs/DEPLOYMENT_AND_UPDATES.md](docs/DEPLOYMENT_AND_UPDATES.md).** In short:
+- CI builds and tests one Windows bundle per version tag and attaches it to a **draft** GitHub Release.
+- The product owner publishes it.
+- Each machine installs it with `INSTALL or UPGRADE Property Hub.cmd`, then later uses `UPDATE Property Hub.cmd` and, if needed, `ROLLBACK Property Hub.cmd`. No ZIPs are passed around and nothing is built on target laptops.
+- Data (SQLite and documents) lives in `%LOCALAPPDATA%\PropertyHub\data`, and code in `...\PropertyHub\versions\<version>`.
+- An update replaces code only. Database migrations are rehearsed on a copy and backed up before they run.
+- The app refuses to open a database from a newer build.
+
+Build details: [docs/PORTABLE_WINDOWS.md](docs/PORTABLE_WINDOWS.md).
+- Build: `portable/build-windows.ps1 -OutputFolder <folder>`.
+- Smoke test: `runtime\node.exe portable\smoke-windows.mjs <bundle> [--upgrade-from <previous bundle>]`.
+- Updater test: `runtime\node.exe portable\updater-smoke.mjs <bundle>`.
 
 ## The workflow
 
@@ -107,6 +118,11 @@ A still-unclosed newer visit never makes an activity look compliant.
 - **Reminders**: drafts only (demo outbox / `.eml`). Nothing is ever really emailed.
 
 ## Upgrading existing databases
+
+Safety rules (v0.6.0+):
+- Before any migration runs on an existing database, the app saves a checked SQLite copy in `data/pre-migration-backups/`.
+- It refuses, without changing anything, a database written by a newer build or by a build whose migrations differ.
+- Released migrations are immutable and additive. See [docs/DEPLOYMENT_AND_UPDATES.md §8](docs/DEPLOYMENT_AND_UPDATES.md).
 
 Migration 3 is additive and runs automatically.
 - **Schedules:** stored dates are preserved. A stored next due that differs from last done + interval is kept as a labelled **Override**.

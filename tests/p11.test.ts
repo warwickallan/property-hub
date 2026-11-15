@@ -133,7 +133,7 @@ describe('migration 3 on an existing v2 database', () => {
     old.exec(MIGRATIONS[0].sql);
     old.exec(MIGRATIONS[1].sql);
     old.exec(`CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL);
-      INSERT INTO schema_migrations VALUES (1, 'v1', 'x'), (2, 'v2', 'x');
+      INSERT INTO schema_migrations VALUES (1, 'v0.3 hierarchy, activities, document library, recalculation, reminders', 'x'), (2, 'P1 routine inspections (inspector, refs) and remedial actions (description, room, source inspection, closure)', 'x');
       INSERT INTO areas (code, name, created_at, updated_at) VALUES ('PH-A001', 'A', 'x', 'x');
       INSERT INTO sites (area_id, code, name, created_at, updated_at) VALUES (1, 'PH-S001', 'S', 'x', 'x');
       INSERT INTO compliance_types (code, name, suggested_interval_months, created_at, updated_at) VALUES ('GAS', 'Gas', 12, 'x', 'x');

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import type { DB } from './db.js';
-import { EDITABLE_SETTINGS, getSetting, isPending, markPending, parseThresholds, setSetting } from './db.js';
+import { EDITABLE_SETTINGS, SCHEMA_VERSION, getSetting, isPending, markPending, parseThresholds, setSetting } from './db.js';
 import { londonToday, optDate } from './dates.js';
 import { ACTIVITY_LOCATION_JOINS, latestRun, recalculate } from './recalculate.js';
 import { candidateEml, exportDrafts, isEmail, sendReminders, type CandidateRow } from './reminders.js';
@@ -95,6 +95,7 @@ export function createApp(opts: AppOptions) {
       operatorName: getSetting(db, 'operator_name'),
       emailMode: 'demo',
       version: APP_VERSION,
+      schemaVersion: SCHEMA_VERSION,
     });
   }));
 

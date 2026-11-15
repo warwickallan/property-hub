@@ -29,6 +29,15 @@ Copy-Item -Path (Join-Path $repo 'package.json') -Destination (Join-Path $app 'p
 Copy-Item -Path (Join-Path $repo 'package-lock.json') -Destination (Join-Path $app 'package-lock.json') -Force
 Copy-Item -Path (Join-Path $repo 'portable\launcher.mjs') -Destination (Join-Path $portable 'launcher.mjs') -Force
 Copy-Item -Path (Join-Path $repo 'portable\data-manager.mjs') -Destination (Join-Path $portable 'data-manager.mjs') -Force
+Copy-Item -Path (Join-Path $repo 'portable\updater.mjs') -Destination (Join-Path $portable 'updater.mjs') -Force
+Copy-Item -Path (Join-Path $repo 'portable\update-source.json') -Destination (Join-Path $portable 'update-source.json') -Force
+
+# Release metadata read by the updater: version, source commit, database schema and migrations.
+Push-Location $repo
+try {
+  & $node --import tsx .\portable\write-release-json.mjs (Join-Path $bundle 'release.json')
+  if ($LASTEXITCODE -ne 0) { throw 'Could not write release.json' }
+} finally { Pop-Location }
 Copy-Item -Path $node -Destination (Join-Path $runtime 'node.exe') -Force
 $license = Join-Path $repo 'portable\NODE-LICENSE.txt'
 if (!(Test-Path $license)) { throw 'Node.js redistribution LICENSE is missing; cannot package the runtime.' }
@@ -52,13 +61,24 @@ CmdFile 'START Property Hub.cmd' '"%~dp0runtime\node.exe" "%~dp0portable\launche
 CmdFile 'TRY Demo (fictional properties).cmd' '"%~dp0runtime\node.exe" "%~dp0portable\launcher.mjs" --demo' 'if errorlevel 1 pause'
 CmdFile 'BACKUP Property Hub.cmd' '"%~dp0runtime\node.exe" "%~dp0portable\data-manager.mjs" backup' 'pause'
 CmdFile 'RESTORE Property Hub.cmd' '"%~dp0runtime\node.exe" "%~dp0portable\data-manager.mjs" restore' 'pause'
+CmdFile 'INSTALL or UPGRADE Property Hub.cmd' '"%~dp0runtime\node.exe" "%~dp0portable\updater.mjs" install "%~dp0."' 'pause'
 $guide = @'
 PROPERTY HUB PORTABLE — WINDOWS x64
 ====================================
 This distribution requires NO administrator rights and NO Node.js installation.
 
-FIRST USE
-1. Extract the entire ZIP to a normal local folder, e.g. Documents\Property Hub.
+INSTALL (recommended)
+Double-click "INSTALL or UPGRADE Property Hub.cmd". It installs this version into
+  %LOCALAPPDATA%\PropertyHub\versions\<version>
+next to your data, rehearses any database upgrade on a copy, backs up existing
+data, and creates START / UPDATE / ROLLBACK / BACKUP / RESTORE shortcuts in
+  %LOCALAPPDATA%\PropertyHub
+From then on use "UPDATE Property Hub.cmd" there: it fetches new releases from
+GitHub, checks their SHA-256, and can be undone with "ROLLBACK Property Hub.cmd".
+After installing, you can delete this extracted folder.
+
+RUN WITHOUT INSTALLING
+1. Extract the entire ZIP to a normal local folder that is NOT synced by OneDrive.
 2. Double-click "TRY Demo (fictional properties).cmd" to explore 10 pretend sites.
 3. Close that console window when finished.
 4. Double-click "START Property Hub.cmd" to start the CLEAN real-work database.
@@ -87,9 +107,11 @@ paste the FULL backup folder path; verify the details; type RESTORE.
 The previous database is automatically backed up before replacement.
 
 UPDATE
-Close Property Hub, extract a newer portable release to a NEW app folder,
-and start it normally. User data stays in %LOCALAPPDATA%\PropertyHub\data.
+Installed copies: close Property Hub and run "UPDATE Property Hub.cmd" in
+%LOCALAPPDATA%\PropertyHub. User data stays in %LOCALAPPDATA%\PropertyHub\data.
 Do NOT reset or delete that data folder unless you intend to lose records.
+Do not keep starting an OLD extracted folder after updating: old versions
+cannot safely open a database that a newer version has upgraded.
 
 LIMITATIONS
 - For Windows x64 with standard Microsoft Edge or another default browser.
@@ -123,7 +145,11 @@ try {
 
 Write-Host '[6/6] Creating delivery ZIP'
 if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path $bundle -DestinationPath $zip -CompressionLevel Optimal
+# Windows' built-in bsdtar writes standard ZIP entries (forward slashes) that the updater's
+# tar extraction, Explorer and 7-Zip all read; Compress-Archive on PowerShell 5 does not.
+$tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+& $tar -a -c -f $zip -C $OutputFolder $bundleName
+if ($LASTEXITCODE -ne 0) { throw 'ZIP creation failed' }
 Get-Item $zip | Select-Object FullName,Length,LastWriteTime
 $sha = [System.Security.Cryptography.SHA256]::Create()
 $stream = [System.IO.File]::OpenRead($zip)

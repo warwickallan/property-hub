@@ -1,5 +1,9 @@
 # Property Hub Portable — Windows x64 (no-admin distribution)
 
+> **From v0.6.0, install and update through [DEPLOYMENT_AND_UPDATES.md](DEPLOYMENT_AND_UPDATES.md).**
+> CI builds the bundle, a GitHub Release carries it, and each machine uses INSTALL, UPDATE and ROLLBACK.
+> This page covers the bundle itself and building it locally.
+
 The Windows portable ZIP packages the **existing** React/Express/SQLite application with:
 - a bundled Node.js x64 runtime (tested with Node 22.18.0);
 - local Windows x64 `better-sqlite3` native binary and production dependencies;
@@ -47,7 +51,11 @@ Extract to `Documents\Property Hub` or another user-writable local folder, not O
 
 The default browser opens `http://127.0.0.1:3001`. Keep the console window open. Close the application before any backup or restore. The port only listens on loopback, and no authentication is implemented.
 
-**Data survives application updates** because the database and certificates live outside the extracted ZIP folder. Close the app, extract a new release to another folder and start it to reuse the existing `%LOCALAPPDATA%` data.
+**Data survives application updates** because the database and certificates live outside the app folder.
+- From v0.6.0, use `INSTALL or UPGRADE Property Hub.cmd` once, then `UPDATE Property Hub.cmd`.
+- The bundle also contains `portable/updater.mjs`, `portable/update-source.json` and `release.json`.
+- To test the updater: `runtime\node.exe portable\updater-smoke.mjs <bundle>`. It uses temporary folders and a mock release server.
+- The ZIP is created with Windows' built-in `tar.exe`, so the updater can extract it without PowerShell.
 
 ## Limits and go-live conditions
 
