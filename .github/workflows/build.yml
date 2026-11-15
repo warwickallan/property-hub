@@ -1,0 +1,120 @@
+# Build, test and (for version tags only) publish a DRAFT GitHub Release of the Windows portable app.
+# Every machine installs the exact bundle built and tested here; nobody builds on a target laptop.
+# A draft is invisible to the in-app updater until the product owner clicks "Publish release".
+name: Build and release
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*.*.*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed only by the "Create draft release" step on tags
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-portable:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      CHROME_PATH: C:\Program Files\Google\Chrome\Application\chrome.exe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The runner context is not available in job-level env, so the output folder is set here.
+      - name: Set build output folder
+        shell: pwsh
+        run: '"OUT=$(Join-Path $env:RUNNER_TEMP ''portable-out'')" >> $env:GITHUB_ENV'
+
+      # Pinned: the bundled runtime IS this Node, so every release ships a known version.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+          cache: npm
+
+      - name: Tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$v" -ne '${{ github.ref_name }}') { throw "Tag ${{ github.ref_name }} does not match package.json version $v" }
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Browser journeys (headless Chrome)
+        run: npm run e2e
+
+      - name: Build portable bundle
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .\portable\build-windows.ps1 -OutputFolder "$env:OUT"
+
+      - name: Portable smoke test (bundled runtime only)
+        shell: pwsh
+        run: |
+          $b = Join-Path $env:OUT 'Property-Hub-Portable-Windows-x64'
+          & "$b\runtime\node.exe" .\portable\smoke-windows.mjs $b
+          if ($LASTEXITCODE -ne 0) { throw 'Portable smoke test failed' }
+
+      - name: Upgrade test from the latest published release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $prev = gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName'
+          if (-not $prev -or $prev -eq '${{ github.ref_name }}') { Write-Host 'No earlier published release: upgrade path covered by unit tests only.'; exit 0 }
+          $dir = Join-Path $env:RUNNER_TEMP 'previous-release'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          gh release download $prev --pattern 'Property-Hub-Portable-Windows-x64-*.zip' --dir $dir
+          $zip = Get-ChildItem $dir -Filter *.zip | Select-Object -First 1
+          & "$env:SystemRoot\System32\tar.exe" -xf $zip.FullName -C $dir
+          $b = Join-Path $env:OUT 'Property-Hub-Portable-Windows-x64'
+          & "$b\runtime\node.exe" .\portable\smoke-windows.mjs $b --upgrade-from (Join-Path $dir 'Property-Hub-Portable-Windows-x64')
+          if ($LASTEXITCODE -ne 0) { throw "Upgrade from $prev failed" }
+
+      - name: Installer / updater / rollback smoke test
+        shell: pwsh
+        run: |
+          $b = Join-Path $env:OUT 'Property-Hub-Portable-Windows-x64'
+          & "$b\runtime\node.exe" .\portable\updater-smoke.mjs $b
+          if ($LASTEXITCODE -ne 0) { throw 'Updater smoke test failed' }
+
+      - name: Prepare release assets
+        id: assets
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $name = "Property-Hub-Portable-Windows-x64-$v.zip"
+          $dist = Join-Path $env:RUNNER_TEMP 'release-assets'
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          Copy-Item (Join-Path $env:OUT 'Property-Hub-Portable-Windows-x64.zip') (Join-Path $dist $name)
+          Copy-Item (Join-Path $env:OUT 'Property-Hub-Portable-Windows-x64\release.json') (Join-Path $dist 'release.json')
+          $hash = (Get-FileHash (Join-Path $dist $name) -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText((Join-Path $dist 'SHA256SUMS.txt'), "$hash  $name`n")
+          "dir=$dist" >> $env:GITHUB_OUTPUT
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "$name  SHA256 $hash"
+
+      - name: Keep the bundle as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: property-hub-portable-${{ steps.assets.outputs.version }}-${{ github.sha }}
+          path: ${{ steps.assets.outputs.dir }}
+          retention-days: 14
+
+      - name: Create DRAFT release (version tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $d = '${{ steps.assets.outputs.dir }}'
+          gh release create '${{ github.ref_name }}' (Get-ChildItem $d | ForEach-Object FullName) `
+            --draft --verify-tag --title 'Property Hub ${{ steps.assets.outputs.version }}' --generate-notes
