@@ -73,6 +73,9 @@ textarea { width: 100%; }
 .field input:not([type='checkbox']):not([type='radio']), .field select { width: 100%; }
 .field .filters { margin: 0; }
 .field .filters select { width: auto; flex: 1; }
+/* Long names must not stretch filter bars: dropdowns are capped and truncate with an ellipsis. */
+select { text-overflow: ellipsis; }
+.filters select, .toolbar select { max-width: 22rem; }
 .inline { display: inline-flex; gap: 0.35rem; align-items: center; margin-right: 0.8rem; }
 .radio-row { margin-bottom: 0.6rem; }
 .form-actions { display: flex; gap: 0.5rem; margin-top: 0.8rem; flex-wrap: wrap; }

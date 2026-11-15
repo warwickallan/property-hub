@@ -9,7 +9,7 @@ import { EDITABLE_SETTINGS, SCHEMA_VERSION, getSetting, isPending, markPending, 
 import { londonToday, optDate } from './dates.js';
 import { ACTIVITY_LOCATION_JOINS, latestRun, recalculate } from './recalculate.js';
 import { candidateEml, exportDrafts, isEmail, sendReminders, type CandidateRow } from './reminders.js';
-import { bad, bool01, errorMiddleware, h, HttpError, idParam, notFound, optInt, optStr, reqInt, reqStr } from './http.js';
+import { bad, bool01, checkTextLimits, errorMiddleware, h, HttpError, idParam, localOnly, notFound, optInt, optStr, reqInt, reqStr, textLimits } from './http.js';
 import { listActions, registerActions } from './actions.js';
 import { sendCsv, toCsv } from './csv.js';
 import { derivedNextDue, effectiveInterval, effectiveNextDue, logScheduleChange, rederiveForType } from './schedule.js';
@@ -52,7 +52,9 @@ export function createApp(opts: AppOptions) {
 
   const app = express();
   app.disable('x-powered-by');
+  app.use(localOnly);
   app.use(express.json({ limit: '1mb' }));
+  app.use(textLimits);
 
   // Any successful write marks the status snapshot stale ("Changes pending"). Exempt: recalculation itself,
   // reminder handling and exports. Only manual Recalculate changes RAG status.
@@ -643,6 +645,8 @@ export function createApp(opts: AppOptions) {
   app.post('/api/documents', upload.single('file'), h((req, res) => {
     const file = req.file;
     if (!file) throw bad('Choose a file to upload');
+    checkTextLimits(req.body);
+    if (file.originalname.length > 255) throw bad('File name is too long (maximum 255 characters)');
     const ext = path.extname(file.originalname).toLowerCase();
     const mime = MIME_BY_EXT[ext];
     if (!mime) throw bad(`File type ${ext || '(none)'} not allowed. Allowed: ${Object.keys(MIME_BY_EXT).join(' ')}`);
