@@ -22,12 +22,16 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     env:
-      OUT: ${{ runner.temp }}\portable-out
       CHROME_PATH: C:\Program Files\Google\Chrome\Application\chrome.exe
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      # The runner context is not available in job-level env, so the output folder is set here.
+      - name: Set build output folder
+        shell: pwsh
+        run: '"OUT=$(Join-Path $env:RUNNER_TEMP ''portable-out'')" >> $env:GITHUB_ENV'
 
       # Pinned: the bundled runtime IS this Node, so every release ships a known version.
       - uses: actions/setup-node@v4
